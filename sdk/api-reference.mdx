@@ -1,0 +1,491 @@
+---
+title: "OpenClickySDKSession API Reference"
+sidebarTitle: "API Reference"
+description: "Complete reference for OpenClickySDKSession, OpenClickySDKPanel, and OpenClickySDKPanelActions — the public Swift types for embedding OpenClicky."
+---
+
+This page documents every public type and method declared in `cursor-buddy/OpenClickySDK.swift`. These are the only types your host app needs to interact with directly.
+
+---
+
+## `OpenClickySDKMode`
+
+```swift
+public enum OpenClickySDKMode: Equatable
+```
+
+Controls how the OpenClicky runtime behaves when started. Pass this to `OpenClickySDKSession.init(mode:)`.
+
+### Cases
+
+<ParamField path="menuBar" type="case">
+  Keep the existing menu-bar runtime. Use this if you want `CompanionManager` to behave exactly as the default OpenClicky app — with the global push-to-talk monitor, overlay auto-show, and onboarding tied to menu-bar state.
+</ParamField>
+
+<ParamField path="embeddedWindow" type="case">
+  Run OpenClicky in an in-window runtime suitable for SDK embedding. In this mode the global push-to-talk shortcut monitor is not started, the cursor overlay does not auto-show, and onboarding is not tied to menu-bar state. This is the recommended mode for SDK hosts.
+</ParamField>
+
+---
+
+## `OpenClickySDKPanelActions`
+
+```swift
+public struct OpenClickySDKPanelActions
+```
+
+A struct of seven callback closures that let your host app respond to control affordances inside the embedded `OpenClickySDKPanel`. All callbacks default to no-ops — only wire the ones your app needs to handle.
+
+### Initializer
+
+```swift
+public init(
+    onPanelDismiss: @escaping () -> Void = {},
+    onQuit: @escaping () -> Void = {},
+    onOpenHUD: @escaping () -> Void = {},
+    onOpenMemory: @escaping () -> Void = {},
+    onOpenVisual: @escaping () -> Void = {},
+    onOpenFeedback: @escaping () -> Void = {},
+    onShowSettings: @escaping () -> Void = {}
+)
+```
+
+### Callbacks
+
+<ParamField path="onPanelDismiss" type="() -> Void">
+  Called when the close affordance in the panel UI is activated. Use this to set your presentation binding to `false` or close your host window.
+
+  ```swift
+  onPanelDismiss: { showOpenClicky = false }
+  ```
+</ParamField>
+
+<ParamField path="onQuit" type="() -> Void">
+  Called when the user taps the "Quit OpenClicky" action inside the panel. In an embedded context this usually has the same effect as `onPanelDismiss` — dismiss the panel rather than terminate your host app.
+
+  ```swift
+  onQuit: { showOpenClicky = false }
+  ```
+</ParamField>
+
+<ParamField path="onOpenHUD" type="() -> Void">
+  Opens the OpenClicky HUD surface in the host environment. Route this to whichever surface in your app displays the agent session list or Codex HUD.
+
+  ```swift
+  onOpenHUD: { showAgentHUD = true }
+  ```
+</ParamField>
+
+<ParamField path="onOpenMemory" type="() -> Void">
+  Opens the OpenClicky memory window in the host environment. Route this to your memory/knowledge viewer.
+
+  ```swift
+  onOpenMemory: { showMemoryWindow = true }
+  ```
+</ParamField>
+
+<ParamField path="onOpenVisual" type="() -> Void">
+  Opens the OpenClicky visual intelligence workspace in the host environment. Route this to your visual analysis surface or camera workspace.
+
+  ```swift
+  onOpenVisual: { showVisualWorkspace = true }
+  ```
+</ParamField>
+
+<ParamField path="onOpenFeedback" type="() -> Void">
+  Opens the OpenClicky feedback / inbox link. Route this to your preferred feedback URL or form.
+
+  ```swift
+  onOpenFeedback: {
+      NSWorkspace.shared.open(URL(string: "https://your-feedback-url.com")!)
+  }
+  ```
+</ParamField>
+
+<ParamField path="onShowSettings" type="() -> Void">
+  Opens the settings surface in the host environment. Route this to your app's settings window or sheet.
+
+  ```swift
+  onShowSettings: { showSettings = true }
+  ```
+</ParamField>
+
+---
+
+## `OpenClickySDKSession`
+
+```swift
+@MainActor
+public final class OpenClickySDKSession: ObservableObject
+```
+
+The main SDK entry point. A small host-facing session wrapper that starts and configures a self-contained OpenClicky runtime for app embedding. Conforms to `ObservableObject` so it can be used directly with `@StateObject` or `@ObservedObject` in SwiftUI.
+
+All methods and properties must be accessed on the main actor.
+
+### Initializer
+
+```swift
+public init(mode: OpenClickySDKMode = .embeddedWindow)
+```
+
+<ParamField path="mode" type="OpenClickySDKMode" default=".embeddedWindow">
+  The execution mode for this session. Use `.embeddedWindow` for SwiftUI integrations where you want a local, app-owned OpenClicky surface. Use `.menuBar` only if you want the exact menu-bar companion behavior.
+</ParamField>
+
+```swift
+@StateObject private var sdk = OpenClickySDKSession(mode: .embeddedWindow)
+```
+
+---
+
+### Published Properties
+
+<ParamField path="isStarted" type="Bool" required>
+  `@Published` — `true` after `start()` succeeds, `false` after `stop()`. Observe this in SwiftUI or via Combine to react to runtime lifecycle changes.
+
+  ```swift
+  @Published public private(set) var isStarted = false
+  ```
+</ParamField>
+
+---
+
+### Lifecycle
+
+<ParamField path="start()" type="func">
+  Starts the OpenClicky runtime. Loads the bundled knowledge index, refreshes all permissions, warms TTS clients, and shows the cursor overlay if permitted. Safe to call multiple times — exits immediately if already started.
+
+  Call this in `.onAppear` or from your scene's `onAppear` modifier.
+
+  ```swift
+  .onAppear {
+      sdk.start()
+  }
+  ```
+</ParamField>
+
+<ParamField path="stop()" type="func">
+  Stops the OpenClicky runtime. Cancels all in-flight voice responses, TTS playback, agent sessions, and external control servers. Safe to call multiple times — exits immediately if already stopped.
+
+  Call this in `.onDisappear` or on app termination.
+
+  ```swift
+  .onDisappear {
+      sdk.stop()
+  }
+  ```
+</ParamField>
+
+<ParamField path="restart()" type="func">
+  Convenience method that calls `stop()` followed by `start()`. Useful for re-initializing the runtime after configuration changes.
+
+  ```swift
+  sdk.restart()
+  ```
+</ParamField>
+
+---
+
+### Prompt and Voice Entry Points
+
+<ParamField path="submitTextPrompt(_:)" type="func">
+  Submit a raw text prompt through the standard text-mode voice response path. The prompt is routed through the same pipeline as a push-to-talk voice transcript — it may open apps, trigger computer use, start agent tasks, or generate a Claude response depending on the content.
+
+  ```swift
+  public func submitTextPrompt(_ prompt: String)
+  ```
+
+  <ParamField path="prompt" type="String" required>
+    The text prompt to submit. Leading and trailing whitespace is trimmed internally.
+  </ParamField>
+
+  ```swift
+  sdk.submitTextPrompt("Summarize this page")
+  ```
+</ParamField>
+
+<ParamField path="submitAgentPrompt(_:)" type="func">
+  Submit a prompt directly into Agent Mode from a panel or HUD-like input. Unlike `submitTextPrompt`, this bypasses voice routing and goes straight to the active Codex agent session.
+
+  ```swift
+  public func submitAgentPrompt(_ prompt: String)
+  ```
+
+  <ParamField path="prompt" type="String" required>
+    The agent instruction to submit.
+  </ParamField>
+
+  ```swift
+  sdk.submitAgentPrompt("Create a bug report from these logs")
+  ```
+</ParamField>
+
+<ParamField path="startVoiceCapture()" type="func">
+  Begin microphone voice capture for follow-up input. This triggers the same dictation pipeline as pushing the microphone button in the panel. Use this to implement a custom push-to-talk button in your host app.
+
+  ```swift
+  public func startVoiceCapture()
+  ```
+
+  ```swift
+  // Custom PTT button
+  Button("Hold to Talk") { sdk.startVoiceCapture() }
+      .simultaneousGesture(
+          DragGesture(minimumDistance: 0)
+              .onEnded { _ in sdk.stopVoiceCapture() }
+      )
+  ```
+</ParamField>
+
+<ParamField path="stopVoiceCapture()" type="func">
+  End microphone voice capture early. The dictation pipeline will finalize the current transcript and submit it. Call this when your custom PTT button is released.
+
+  ```swift
+  public func stopVoiceCapture()
+  ```
+</ParamField>
+
+---
+
+### API Key Configuration
+
+All key setters update OpenClicky's internal configuration and persist the keys the same way the native app does. You do not need to restart the session after setting keys.
+
+<ParamField path="setAnthropicAPIKey(_:)" type="func">
+  Set the Anthropic API key used for Claude voice responses and Claude-powered computer use. Persisted to `UserDefaults` under OpenClicky's key namespace.
+
+  ```swift
+  public func setAnthropicAPIKey(_ key: String)
+  ```
+
+  <ParamField path="key" type="String" required>
+    The Anthropic API key (`sk-ant-...`). Pass an empty string to clear.
+  </ParamField>
+
+  ```swift
+  sdk.setAnthropicAPIKey("sk-ant-api03-...")
+  ```
+</ParamField>
+
+<ParamField path="setCodexAgentAPIKey(_:)" type="func">
+  Set the Codex / OpenAI-compatible API key used for agent mode and OpenAI voice responses. OpenClicky routes this through the same API client path as the OpenAI key.
+
+  ```swift
+  public func setCodexAgentAPIKey(_ key: String)
+  ```
+
+  <ParamField path="key" type="String" required>
+    The Codex or OpenAI API key. Pass an empty string to clear.
+  </ParamField>
+
+  ```swift
+  sdk.setCodexAgentAPIKey("sk-...")
+  ```
+</ParamField>
+
+<ParamField path="setElevenLabsAPIKey(_:)" type="func">
+  Set the ElevenLabs API key used for ElevenLabs TTS voice playback.
+
+  ```swift
+  public func setElevenLabsAPIKey(_ key: String)
+  ```
+
+  <ParamField path="key" type="String" required>
+    The ElevenLabs API key. Pass an empty string to clear.
+  </ParamField>
+
+  ```swift
+  sdk.setElevenLabsAPIKey("...")
+  ```
+</ParamField>
+
+<ParamField path="setCartesiaAPIKey(_:)" type="func">
+  Set the Cartesia API key used for Cartesia TTS voice playback.
+
+  ```swift
+  public func setCartesiaAPIKey(_ key: String)
+  ```
+
+  <ParamField path="key" type="String" required>
+    The Cartesia API key. Pass an empty string to clear.
+  </ParamField>
+
+  ```swift
+  sdk.setCartesiaAPIKey("...")
+  ```
+</ParamField>
+
+---
+
+### Panel Construction
+
+<ParamField path="makePanelView(isPanelPinned:actions:setPanelPinned:)" type="func">
+  Build an embedded panel view pre-wired to this session. Returns an `OpenClickySDKPanel` — a SwiftUI `View` you can embed in a `.sheet`, `NSHostingView`, or any SwiftUI container.
+
+  This is the primary overload. Use it when you want to handle all seven panel callbacks.
+
+  ```swift
+  public func makePanelView(
+      isPanelPinned: Bool = false,
+      actions: OpenClickySDKPanelActions,
+      setPanelPinned: @escaping (Bool) -> Void = { _ in }
+  ) -> OpenClickySDKPanel
+  ```
+
+  <ParamField path="isPanelPinned" type="Bool" default="false">
+    The initial pinned state of the panel. When `true`, the panel renders in a pinned/docked layout. Pass your app's pinned state binding here.
+  </ParamField>
+
+  <ParamField path="actions" type="OpenClickySDKPanelActions" required>
+    The callbacks struct controlling how panel affordances route into your host app. See `OpenClickySDKPanelActions` above.
+  </ParamField>
+
+  <ParamField path="setPanelPinned" type="(Bool) -> Void" default="{ _ in }">
+    Called whenever the panel's pin state changes. Use this to sync the pin state back into your host app's state.
+  </ParamField>
+
+  ```swift
+  sdk.makePanelView(
+      isPanelPinned: isPanelPinned,
+      actions: .init(
+          onPanelDismiss: { showOpenClicky = false },
+          onQuit:         { showOpenClicky = false },
+          onOpenHUD:      { /* your HUD */ },
+          onOpenMemory:   { /* your memory UI */ },
+          onOpenFeedback: { /* your feedback URL */ },
+          onShowSettings: { /* your settings */ }
+      ),
+      setPanelPinned: { pinned in isPanelPinned = pinned }
+  )
+  .frame(minWidth: 356, minHeight: 720)
+  ```
+</ParamField>
+
+<ParamField path="makePanelView(isPanelPinned:setPanelPinned:)" type="func">
+  Convenience overload of `makePanelView` that uses `OpenClickySDKPanelActions()` with all no-op defaults. Use this when you don't need to handle panel callbacks.
+
+  ```swift
+  public func makePanelView(
+      isPanelPinned: Bool = false,
+      setPanelPinned: @escaping (Bool) -> Void = { _ in }
+  ) -> OpenClickySDKPanel
+  ```
+
+  ```swift
+  sdk.makePanelView()
+      .frame(minWidth: 356, minHeight: 720)
+  ```
+</ParamField>
+
+---
+
+## `OpenClickySDKPanel`
+
+```swift
+public struct OpenClickySDKPanel: View
+```
+
+A lightweight SwiftUI `View` wrapping `CompanionPanelView` that is safe to embed inside any host `NSWindow`, `NSPanel`, or SwiftUI `.sheet`. You do not construct this type directly — obtain it from `OpenClickySDKSession.makePanelView(...)`.
+
+### Usage
+
+`OpenClickySDKPanel` conforms to `View` and can be used anywhere a SwiftUI view is accepted:
+
+```swift
+// Inside a .sheet
+.sheet(isPresented: $showOpenClicky) {
+    sdk.makePanelView(
+        isPanelPinned: false,
+        actions: .init(onPanelDismiss: { showOpenClicky = false }),
+        setPanelPinned: { _ in }
+    )
+    .frame(minWidth: 356, minHeight: 720)
+    .padding(8)
+}
+```
+
+```swift
+// Inside an NSHostingView (AppKit)
+let panelView = sdk.makePanelView(
+    actions: .init(onPanelDismiss: { hostWindow.close() })
+)
+let hostingView = NSHostingView(rootView: panelView)
+hostingView.frame = NSRect(x: 0, y: 0, width: 356, height: 720)
+```
+
+### Minimum Recommended Frame Size
+
+The panel renders correctly at a minimum width of **356 pt** and a minimum height of **720 pt**. Constraining the frame smaller than this will cause layout clipping in the conversation UI.
+
+```swift
+.frame(minWidth: 356, minHeight: 720)
+```
+
+The panel adapts to larger frames and supports resizing. If you want the panel to fill a window, omit the min/max constraints and let SwiftUI expand it.
+
+### Panel State
+
+`OpenClickySDKPanel` observes `CompanionManager` (the internal state object owned by `OpenClickySDKSession`) and re-renders reactively as voice state, agent status, and conversation entries change. You do not need to manage any panel-internal state in your host app.
+
+---
+
+## Full Example
+
+```swift
+import SwiftUI
+
+@main
+struct MyApp: App {
+    @StateObject private var openClickyRuntime = OpenClickyHostRuntime()
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+                .environmentObject(openClickyRuntime)
+                .onAppear { openClickyRuntime.start() }
+                .onDisappear { openClickyRuntime.stop() }
+        }
+    }
+}
+
+@MainActor
+final class OpenClickyHostRuntime: ObservableObject {
+    let sdk = OpenClickySDKSession(mode: .embeddedWindow)
+    @Published var isPanelPresented = false
+    @Published var isPanelPinned = false
+
+    func start() {
+        sdk.start()
+        sdk.setAnthropicAPIKey("sk-ant-...")
+    }
+
+    func stop() { sdk.stop() }
+
+    func makePanel(onDismiss: @escaping () -> Void) -> some View {
+        sdk.makePanelView(
+            isPanelPinned: isPanelPinned,
+            actions: .init(
+                onPanelDismiss: onDismiss,
+                onQuit: onDismiss,
+                onShowSettings: { /* open settings */ }
+            ),
+            setPanelPinned: { [weak self] pinned in
+                self?.isPanelPinned = pinned
+            }
+        )
+    }
+}
+
+struct ContentView: View {
+    @EnvironmentObject private var runtime: OpenClickyHostRuntime
+
+    var body: some View {
+        Button("Open OpenClicky") { runtime.isPanelPresented = true }
+            .sheet(isPresented: $runtime.isPanelPresented) {
+                runtime.makePanel { runtime.isPanelPresented = false }
+                    .frame(minWidth: 356, minHeight: 720)
+            }
+    }
+}
+```

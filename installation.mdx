@@ -1,0 +1,84 @@
+---
+title: "Build and Install OpenClicky from Source"
+sidebarTitle: "Installation"
+description: "Step-by-step guide to building OpenClicky from source on macOS 14.2 or newer, including permissions setup and development verification."
+---
+
+OpenClicky is distributed as an Xcode project that you build and run yourself. This gives you full control over the code, signing identity, and update behavior. The app requires macOS 14.2 or newer and Xcode with the macOS SDK.
+
+## Requirements
+
+- **macOS 14.2 or newer**
+- **Xcode** with the macOS SDK installed
+- **A signing team** configured in Xcode (free Apple Developer account works for local runs)
+- **API keys** for the AI providers you want to use (supplied separately — see [Configuration](/configuration))
+
+## Build and Run
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/jasonkneen/openclicky.git
+    cd openclicky
+    ```
+  </Step>
+  <Step title="Open in Xcode">
+    ```bash
+    open cursor-buddy.xcodeproj
+    ```
+  </Step>
+  <Step title="Configure signing">
+    In Xcode, select the `cursor-buddy` target → Signing & Capabilities tab → set your Team to your Apple Developer account (or personal team).
+  </Step>
+  <Step title="Select the scheme and run">
+    1. Select the `cursor-buddy` scheme from the scheme picker.
+    2. Select the OpenClicky app target.
+    3. Press `Cmd+R` to build and run.
+  </Step>
+  <Step title="Grant system permissions">
+    macOS will prompt for three permissions when OpenClicky first runs:
+    - **Accessibility** — required for the cursor overlay and UI element detection
+    - **Microphone** — required for push-to-talk voice input
+    - **Screen Recording** — required for screen-aware responses
+
+    Grant all three. You can verify them later in System Settings → Privacy & Security.
+  </Step>
+</Steps>
+
+<Warning>
+Do not use `xcodebuild` from the terminal for permission testing. macOS TCC permissions are tied to the signed app identity and install path — throwaway command-line builds cause permission loops. Always run from Xcode with a consistent signing identity.
+</Warning>
+
+## Development Verification
+
+For lightweight syntax checking without disturbing macOS permissions, run `swiftc -parse` over the source files you changed:
+
+```bash
+swiftc -parse cursor-buddy/CompanionManager.swift cursor-buddy/CompanionPanelView.swift
+```
+
+For the external control bridge, a dedicated verification script covers Swift parsing, bridge health, MCP descriptors, screenshot capture, captions, secondary cursors, and SSE events:
+
+```bash
+scripts/test-external-control-bridge.sh
+```
+
+## Updating
+
+OpenClicky uses Sparkle 2 for OTA updates in distributed builds. The app checks a signed `appcast.xml` feed hosted in this repository's `main` branch and downloads signed DMGs from GitHub Releases. For development builds run from Xcode, updates are not applicable — rebuild from source to get the latest code.
+
+See [docs/APP_UPDATES.md](https://github.com/jasonkneen/openclicky/blob/main/docs/APP_UPDATES.md) for the full release and appcast workflow.
+
+## Troubleshooting
+
+<Accordion title="The app won't launch or immediately crashes">
+Check that your signing team is set and that you're running on macOS 14.2+. If you've run unsigned build artifacts before, revoke their TCC permissions in System Settings → Privacy & Security, then re-run from Xcode.
+</Accordion>
+
+<Accordion title="Accessibility or Screen Recording permissions aren't requested">
+This usually means macOS cached an old permission grant for a different signed identity. Open System Settings → Privacy & Security → Accessibility (and Screen Recording), remove any existing OpenClicky or cursor-buddy entries, then relaunch from Xcode.
+</Accordion>
+
+<Accordion title="Microphone not working">
+Check System Settings → Privacy & Security → Microphone. If OpenClicky isn't listed, relaunch the app and try the push-to-talk shortcut — macOS will prompt for the permission on first use.
+</Accordion>

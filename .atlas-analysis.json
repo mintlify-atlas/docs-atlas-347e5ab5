@@ -1,0 +1,117 @@
+{
+  "projectType": "saas",
+  "projectName": "OpenClicky",
+  "projectDescription": "OpenClicky is an open-source macOS menu-bar AI companion that provides voice-first interaction, screen-aware guidance, agent-mode task automation, and a skill-based plugin system powered by Claude and other LLMs.",
+  "theme": "luma",
+  "primaryColor": "#7c7c7c",
+  "lightColor": "#0a0a0a",
+  "darkColor": "#c7c7c7",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "configuration"
+            ]
+          },
+          {
+            "group": "Core Features",
+            "pages": [
+              "features/voice-interaction",
+              "features/agent-mode",
+              "features/screen-control",
+              "features/automations",
+              "features/memory-wiki"
+            ]
+          },
+          {
+            "group": "Skills",
+            "pages": [
+              "skills/overview",
+              "skills/bundled-skills",
+              "skills/creating-skills"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/google-workspace",
+              "integrations/github",
+              "integrations/computer-use"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Developer Reference",
+        "groups": [
+          {
+            "group": "SDK Embedding",
+            "pages": [
+              "sdk/overview",
+              "sdk/quickstart",
+              "sdk/api-reference"
+            ]
+          },
+          {
+            "group": "External Control Bridge",
+            "pages": [
+              "bridge/overview",
+              "bridge/endpoints",
+              "bridge/mcp-tools"
+            ]
+          },
+          {
+            "group": "Distribution",
+            "pages": [
+              "distribution/building",
+              "distribution/updates"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Push-to-talk voice interaction via global shortcut with pluggable transcription providers (Apple Speech, OpenAI Whisper, AssemblyAI, Deepgram)",
+    "Screen-aware guidance using ScreenCaptureKit screenshots and OpenClicky cursor overlay",
+    "Agent Mode powered by Codex/Claude for multi-step local and agentic task execution",
+    "Bundled skill system with 40+ skills covering GitHub, Google Workspace, Notion, Linear, Airtable, and more",
+    "Local external control bridge (HTTP/SSE at 127.0.0.1:32123) for agents and trusted local apps",
+    "Scheduled automations with cron or interval triggers",
+    "Persistent wiki and memory system for durable user context",
+    "3D generation and visual intelligence workspace",
+    "Swift SDK for embedding OpenClicky into other macOS apps",
+    "Self-hosted OTA updates via Sparkle with GitHub Releases"
+  ],
+  "publicApiSurface": [
+    "OpenClickySDKSession(mode:) — main SDK entry point for embedding",
+    "OpenClickySDKSession.start() / stop() / restart()",
+    "OpenClickySDKSession.submitTextPrompt(_:)",
+    "OpenClickySDKSession.submitAgentPrompt(_:)",
+    "OpenClickySDKSession.startVoiceCapture() / stopVoiceCapture()",
+    "OpenClickySDKSession.setAnthropicAPIKey(_:)",
+    "OpenClickySDKSession.setCodexAgentAPIKey(_:)",
+    "OpenClickySDKSession.setElevenLabsAPIKey(_:)",
+    "OpenClickySDKSession.setCartesiaAPIKey(_:)",
+    "OpenClickySDKSession.makePanelView(isPanelPinned:actions:setPanelPinned:)",
+    "OpenClickySDKPanelActions — callbacks for dismiss, quit, HUD, memory, visual, feedback, settings",
+    "GET /health — bridge health check",
+    "GET /mcp/tools — list MCP tool descriptors",
+    "POST /cursor — point primary or secondary cursor at screen coordinate",
+    "POST /cursors — show multiple simultaneous cursor markers",
+    "POST /caption — show a short caption near a coordinate",
+    "POST /screenshot — capture local screenshots with display-frame metadata",
+    "POST /speak — speak text through OpenClicky TTS",
+    "POST /clear — clear bridge-created overlay elements",
+    "GET /events — SSE stream of bridge events",
+    "POST /mcp/call — single MCP-style tool call",
+    "POST /mcp/calls — batch MCP-style tool calls",
+    "POST /mcp (JSON-RPC) — JSON-RPC 2.0 MCP call"
+  ]
+}
